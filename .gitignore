@@ -30,3 +30,6 @@ bin/
 *-bak
 *.bak
 .vscode/
+onlyoffice-nuxeo-web-ui/.npmrc
+nb-configuration.xml
+onlyoffice-nuxeo-web-ui/node/

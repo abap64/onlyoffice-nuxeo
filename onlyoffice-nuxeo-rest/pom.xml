@@ -4,7 +4,7 @@
   <parent>
     <groupId>org.onlyoffice</groupId>
     <artifactId>onlyoffice-nuxeo-parent</artifactId>
-    <version>3.0.0</version>
+    <version>4.0.109</version>
   </parent>
   <artifactId>onlyoffice-nuxeo-rest</artifactId>
   <name>ONLYOFFICE Nuxeo Rest</name>
@@ -20,4 +20,14 @@
       <artifactId>nuxeo-rest-api-server</artifactId>
     </dependency>
   </dependencies>
+  <build>
+  <resources>
+    <resource>
+      <directory>src/main/resources</directory>
+      <includes>
+        <include>**/*</include>
+      </includes>
+    </resource>
+  </resources>
+</build>
 </project>

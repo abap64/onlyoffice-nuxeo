@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="org.onlyoffice.onlyoffice-nuxeo-web-ui.slot">
+
+  <extension target="org.nuxeo.ecm.platform.WebResources" point="resources">
+    <resource name="onlyoffice-slot"
+              type="import">
+      <uri>/ui/onlyoffice/onlyoffice-slot.html</uri>
+    </resource>
+  </extension>
+
+  <extension target="org.nuxeo.ecm.platform.WebResources" point="bundles">
+    <bundle name="web-ui">
+      <resources append="true">
+        <resource>onlyoffice-slot</resource>
+      </resources>
+    </bundle>
+  </extension>
+
+</component>

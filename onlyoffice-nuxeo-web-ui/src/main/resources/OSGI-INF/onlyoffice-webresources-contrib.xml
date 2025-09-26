@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="org.onlyoffice.onlyoffice-nuxeo-web-ui.webresources">
+<!--
+  <extension target="org.nuxeo.ecm.platform.WebResources" point="resources">
+    <resource name="onlyoffice-bundle" type="import">
+      <uri>/ui/onlyoffice/onlyoffice.bundle.js</uri>
+    </resource>
+  </extension>
+
+  <extension target="org.nuxeo.ecm.platform.WebResources" point="bundles">
+    <bundle name="web-ui">
+      <resources append="true">
+        <resource>onlyoffice-bundle</resource>
+      </resources>
+    </bundle>
+  </extension>
+-->
+  <extension target="org.nuxeo.ecm.platform.WebResources" point="resources">
+    <resource name="onlyoffice-loader" type="import">
+      <uri>/ui/onlyoffice/onlyoffice-loader.html</uri>
+    </resource>
+  </extension>
+
+  <extension target="org.nuxeo.ecm.platform.WebResources" point="bundles">
+    <bundle name="web-ui">
+      <resources append="true">
+        <resource>onlyoffice-loader</resource>
+      </resources>
+    </bundle>
+  </extension>
+
+
+</component>
+

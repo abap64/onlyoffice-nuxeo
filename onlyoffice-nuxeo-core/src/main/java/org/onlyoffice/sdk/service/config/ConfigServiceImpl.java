@@ -48,6 +48,8 @@ public class ConfigServiceImpl extends DefaultConfigService {
 
         this.permissionService = Framework.getService(PermissionService.class);
     }
+    
+    
 
     @Override
     public Permissions getPermissions(final String fileId) {

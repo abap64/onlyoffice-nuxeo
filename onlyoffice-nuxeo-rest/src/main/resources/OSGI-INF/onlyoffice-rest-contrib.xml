@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component name="org.nuxeo.onlyoffice.rest.contrib">
+
+  <!-- Enregistrement du point d’entrée REST OnlyOffice -->
+  <extension target="org.nuxeo.ecm.webengine.WebEngine"
+             point="applications">
+
+    <application
+        name="onlyoffice"
+        path="/onlyoffice"
+        object="org.nuxeo.ecm.restapi.server.jaxrs.OnlyofficeObject" />
+  </extension>
+
+</component>

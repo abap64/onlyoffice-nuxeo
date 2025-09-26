@@ -29,6 +29,7 @@ import javax.ws.rs.core.Response;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.onlyoffice.manager.document.DocumentManager;
+import com.onlyoffice.manager.security.JwtManager;
 import com.onlyoffice.model.documenteditor.Config;
 import com.onlyoffice.model.documenteditor.config.document.DocumentType;
 import com.onlyoffice.model.documenteditor.config.document.Type;
@@ -46,6 +47,7 @@ import org.nuxeo.ecm.webengine.model.WebObject;
 import org.nuxeo.ecm.webengine.model.impl.ModuleRoot;
 import org.nuxeo.runtime.api.Framework;
 import com.onlyoffice.manager.url.UrlManager;
+import com.onlyoffice.model.documenteditor.config.editorconfig.customization.Goback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -60,6 +62,7 @@ public class Editor extends ModuleRoot {
     private UrlManager urlManager;
     private DocumentManager documentManager;
     private ConfigService configService;
+    private JwtManager jwtManager;
 
 
     @Override
@@ -68,6 +71,7 @@ public class Editor extends ModuleRoot {
         urlManager = Framework.getService(UrlManager.class);
         documentManager = Framework.getService(DocumentManager.class);
         configService = Framework.getService(ConfigService.class);
+        jwtManager = Framework.getService(JwtManager.class);
     }
 
     @GET
@@ -88,13 +92,34 @@ public class Editor extends ModuleRoot {
 
             config.getEditorConfig().setLang(ctx.getLocale().toLanguageTag());
 
+            config.getEditorConfig().getCustomization().setForcesave(true);
+            
+            Goback goback = new Goback();
+            goback.setUrl(Framework.getProperty("nuxeo.url") + "nxpath/default/default-domain@view_documents");
+            config.getEditorConfig().getCustomization().setGoback(goback);
+            
             String docFilename = model.getAdapter(BlobHolder.class).getBlob().getFilename();
             DocumentType docType = documentManager.getDocumentType(docFilename);
-
+            
+            String secret = Framework.getProperty("onlyoffice.jwt.secret");
+            String jwt = jwtManager.createToken(config, secret);
+            //String jwt = jwtManager.createToken(config);
+            config.setToken(jwt);
+                    
             ObjectMapper objectMapper = new ObjectMapper();
-
-            return getView("index")
+            String configJson = objectMapper.writeValueAsString(config);
+            
+            
+            logger.info("ONLYOFFICE Config for doc {}: {}", id, configJson);
+            logger.info("ONLYOFFICE JWT: {}", jwt);
+            
+            /*return getView("index")
                 .arg("config", objectMapper.writeValueAsString(config))
+                .arg("docUrl", urlManager.getDocumentServerApiUrl())
+                .arg("docTitle", model.getTitle())
+                .arg("docType", docType.name().toLowerCase());*/
+            return getView("index")
+                .arg("config", configJson)
                 .arg("docUrl", urlManager.getDocumentServerApiUrl())
                 .arg("docTitle", model.getTitle())
                 .arg("docType", docType.name().toLowerCase());

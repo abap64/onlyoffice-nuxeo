@@ -23,6 +23,7 @@ import com.onlyoffice.manager.security.JwtManager;
 import com.onlyoffice.manager.settings.SettingsManager;
 import com.onlyoffice.model.documenteditor.Callback;
 import com.onlyoffice.service.documenteditor.callback.DefaultCallbackService;
+import java.io.InputStream;
 import org.apache.hc.core5.http.HttpEntity;
 import org.nuxeo.ecm.automation.core.util.DocumentHelper;
 import org.nuxeo.ecm.core.api.Blob;
@@ -51,8 +52,15 @@ import org.slf4j.LoggerFactory;
 
 
 import java.io.Serializable;
+import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
+import org.apache.hc.client5.http.classic.methods.HttpGet;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.core5.http.ClassicHttpResponse;
+import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 
 public class CallbackServiceImpl extends DefaultCallbackService {
     private static final Logger logger = LoggerFactory.getLogger(CallbackServiceImpl.class);
@@ -112,7 +120,7 @@ public class CallbackServiceImpl extends DefaultCallbackService {
     private void updateDocument(CoreSession session, DocumentModel model, String changeToken, String url) throws Exception {
         Blob original = getBlob(model, "file:content");
 
-        requestManager.executeGetRequest(url, new RequestManager.Callback<Void>() {
+        /*requestManager.executeGetRequest(url, new RequestManager.Callback<Void>() {
             @Override
             public Void doWork(final Object response) throws Exception {
                 Blob saved = Blobs.createBlob(((HttpEntity)response).getContent(), original.getMimeType(), original.getEncoding());
@@ -132,10 +140,55 @@ public class CallbackServiceImpl extends DefaultCallbackService {
 
                 return null;
             }
-        });
+        });*/
+        
+        
+        try (CloseableHttpClient http = HttpClients.createDefault()) {
+            HttpGet get = new HttpGet(URI.create(url));
+            
+            HttpClientResponseHandler<Void> handler = (ClassicHttpResponse resp) -> {
+                int status = resp.getCode();
+                if (status < 200 || status >= 300) {
+                    throw new RuntimeException("Failed to download edited file from OnlyOffice, HTTP " + status);
+                }
+                HttpEntity entity = resp.getEntity();
+                if (entity == null) {
+                    throw new RuntimeException("Empty response when downloading edited file");
+                }
+
+                try (InputStream in = entity.getContent()) {
+                    Blob saved = Blobs.createBlob(in, original.getMimeType(), original.getEncoding());
+                    saved.setFilename(original.getFilename());
+
+                    DocumentHelper.addBlob(model.getProperty("file:content"), saved);
+
+                    if (model.hasFacet(FacetNames.VERSIONABLE)) {
+                        model.putContextData(VersioningService.VERSIONING_OPTION, VersioningOption.MINOR);
+                    }
+
+                    model.putContextData(CoreSession.CHANGE_TOKEN, utils.getChangeToken(changeToken));
+
+                    session.saveDocument(model);
+                    session.save();
+                }
+                return null;
+            };
+            
+            http.execute(get, handler);
+        }
+        
+        
+        
+        
+        
+        
     }
 
     private void removeLock(CoreSession session, DocumentModel model) throws Exception {
+        if (model.getLockInfo() == null) {
+            logger.debug("No lock present on document {}, nothing to remove", model.getId());
+            return;
+        }
         RepositoryService repositoryService = Framework.getService(RepositoryService.class);
         Session repoSession = repositoryService.getSession(model.getRepositoryName());
 
@@ -194,4 +247,5 @@ public class CallbackServiceImpl extends DefaultCallbackService {
 
         ((EventService)Framework.getService(EventService.class)).fireEvent(event);
     }
+    
 }

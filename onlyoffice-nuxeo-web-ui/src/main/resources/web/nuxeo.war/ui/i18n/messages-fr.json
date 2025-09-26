@@ -11,7 +11,7 @@
     "label.onlyoffice.settings.success": "Les paramètres ont été sauvegardés avec succès",
     "label.onlyoffice.settings.error": "Une erreur s'est produite lors de la sauvegarde des paramètres",
     "label.onlyoffice.settings.validation.jwterror": "Erreur d'autorisation",
-    "label.onlyoffice.edit": "Modifier dans ONLYOFFICE",
+    "label.onlyoffice.edit": "Modifier le document dans ONLYOFFICE",
     "label.onlyoffice.view": "Voir dans ONLYOFFICE",
     "label.onlyoffice.create": "Créer avec ONLYOFFICE",
     "label.onlyoffice.document.word": "Document",

@@ -1,0 +1,27 @@
+{
+  "name": "nuxeo-onlyoffice",
+  "id": "nuxeo-onlyoffice",
+  "version": "1.0.0",
+  "label": "OnlyOffice",
+  "requires": [
+    "nuxeo-document-view"
+  ],
+  "import": [
+    "onlyoffice/onlyoffice.bundle.js"
+  ],
+  "bundles": [
+    {
+      "id": "onlyoffice.actions",
+      "contributions": [
+        {
+          "type": "slotContent",
+          "slot": "DOCUMENT_ACTIONS",
+          "order": 5,
+          "content": {
+            "element": "nuxeo-onlyoffice-edit-button"
+          }
+        }
+      ]
+    }
+  ]
+}

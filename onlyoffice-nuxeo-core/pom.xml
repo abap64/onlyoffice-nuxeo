@@ -4,7 +4,7 @@
   <parent>
     <groupId>org.onlyoffice</groupId>
     <artifactId>onlyoffice-nuxeo-parent</artifactId>
-    <version>3.0.0</version>
+    <version>4.0.109</version>
   </parent>
   <artifactId>onlyoffice-nuxeo-core</artifactId>
   <name>ONLYOFFICE Nuxeo Core</name>

@@ -43,6 +43,8 @@ import org.apache.hc.core5.ssl.SSLContextBuilder;
 import org.apache.hc.core5.ssl.TrustStrategy;
 import org.nuxeo.runtime.api.Framework;
 
+import com.onlyoffice.model.settings.SettingsConstants;
+
 import javax.net.ssl.SSLContext;
 import java.security.KeyManagementException;
 import java.security.KeyStoreException;
@@ -70,6 +72,10 @@ public class RequestManagerImpl extends DefaultRequestManager {
         if (url.contains(healthcheck)) {
             httpGet.addHeader("Upgrade", "");
         }
+
+		String secret = getSettingsManager().getSetting(SettingsConstants.SECURITY_KEY);
+		String jwt = getJwtManager().createToken("{}", secret); // token minimal
+		httpGet.addHeader("Authorization", "Bearer " + jwt);
 
         return this.executeRequest(httpGet, httpClientSettings, callback);
     }

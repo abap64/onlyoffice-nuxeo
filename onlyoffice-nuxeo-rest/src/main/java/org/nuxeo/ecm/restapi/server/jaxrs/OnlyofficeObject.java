@@ -19,7 +19,6 @@
 package org.nuxeo.ecm.restapi.server.jaxrs;
 
 import java.beans.IntrospectionException;
-import java.io.IOException;
 import java.io.InputStream;
 import java.io.UnsupportedEncodingException;
 import java.lang.reflect.InvocationTargetException;
@@ -62,7 +61,11 @@ import org.onlyoffice.service.PermissionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.FileWriter;
+import java.io.IOException;
+
 @WebObject(type = "onlyoffice")
+@Path("/onlyoffice")
 public class OnlyofficeObject extends DefaultObject {
 
     private static final Logger logger = LoggerFactory.getLogger(OnlyofficeObject.class);
@@ -181,12 +184,23 @@ public class OnlyofficeObject extends DefaultObject {
     @Path("filter/{id}")
     @Produces(MediaType.APPLICATION_JSON)
     public Object getFilter(@PathParam("id") String id) {
-        JSONObject response = new JSONObject();
+        //JSONObject response = new JSONObject();
+        Map<String, Object> response = new HashMap<>();
 
         CoreSession session = getContext().getCoreSession();
         DocumentModel model = session.getDocument(new IdRef(id));
 
-        String fileName = model.getAdapter(BlobHolder.class).getBlob().getFilename();
+        BlobHolder bh = model.getAdapter(BlobHolder.class);
+        if (bh == null || bh.getBlob() == null) {
+            // pas de fichier associé
+            response.put("mode", "none");
+            return Response.status(Status.OK)
+                    .entity(new JSONObject(response).toString()) 
+                    .type("application/json")
+                    .build();
+        }
+        
+        String fileName = bh.getBlob().getFilename();
 
         if (documentManager.isViewable(fileName)) {
             response.put("mode", "view");
@@ -199,7 +213,7 @@ public class OnlyofficeObject extends DefaultObject {
         }
 
          return Response.status(Status.OK)
-                .entity(response.toString(2))
+                .entity(new JSONObject(response).toString()/*.toString(2)*/)
                 .type("application/json")
                 .build();
     }
@@ -219,9 +233,31 @@ public class OnlyofficeObject extends DefaultObject {
             List<String> values = getContext().getHttpHeaders().getRequestHeader(securityHeader);
             String authorizationHeader = values == null || values.isEmpty() ? null : values.get(0);
 
+            logger.info("Received ONLYOFFICE callback for doc {}: status={}, actions={}, users={}", 
+            id, callback.getStatus(), callback.getActions(), callback.getUsers());
+            
             callback = callbackService.verifyCallback(callback, authorizationHeader);
 
-            callbackService.processCallback(callback, id);
+            boolean isTxActive = false;
+       
+            try {
+                if (!TransactionHelper.isTransactionActive()) {
+                    isTxActive = TransactionHelper.startTransaction();
+                }
+
+                callbackService.processCallback(callback, id);
+
+                if (isTxActive) {
+                    TransactionHelper.commitOrRollbackTransaction();
+                }
+            } catch (Exception e) {
+                if (isTxActive) {
+                    TransactionHelper.setTransactionRollbackOnly();
+                    TransactionHelper.commitOrRollbackTransaction();
+                }
+                throw e;
+            }
+
         } catch (SecurityException ex) {
             code = Status.UNAUTHORIZED;
             error = ex;
@@ -233,6 +269,7 @@ public class OnlyofficeObject extends DefaultObject {
         }
 
         HashMap<String, Object> response = new HashMap<String, Object>();
+        
         if (error != null) {
             response.put("error", 1);
             response.put("message", error.getMessage());
@@ -368,4 +405,85 @@ public class OnlyofficeObject extends DefaultObject {
         }
         return blob;
     }
+    
+    
+    @GET
+	@Path("config/{id}")
+	@Produces(MediaType.APPLICATION_JSON)
+	public Object getConfig(@PathParam("id") String id) {
+		try {
+			CoreSession session = getContext().getCoreSession();
+			DocumentModel model = session.getDocument(new IdRef(id));
+			Blob blob = model.getAdapter(BlobHolder.class).getBlob();
+			String fileName = blob.getFilename();
+
+			// 1. Construction du JSON "document"
+			JSONObject document = new JSONObject();
+			document.put("fileType", fileName.substring(fileName.lastIndexOf('.') + 1));
+			document.put("key", model.getId());
+			document.put("title", fileName);
+
+			// URL de téléchargement via Nuxeo DownloadService
+			String downloadUrl = Framework.getService(DownloadService.class)
+					.getDownloadUrl(model, "file:content", fileName);
+			document.put("url", downloadUrl);
+
+			// 2. Construction du JSON "editorConfig"
+			JSONObject editorConfig = new JSONObject();
+			editorConfig.put("mode", "edit");
+
+			// URL de callback → basée sur l’URL Nuxeo
+			String nuxeoBaseUrl = Framework.getProperty("nuxeo.url");
+			if (!nuxeoBaseUrl.endsWith("/")) {
+				nuxeoBaseUrl += "/";
+			}
+			String callbackUrl = nuxeoBaseUrl + "api/v1/onlyoffice/callback/" + id;
+			editorConfig.put("callbackUrl", callbackUrl);
+
+                        JSONObject customization = new JSONObject();
+                        customization.put("forcesave", true);
+                        editorConfig.put("customization", customization);
+                        
+                        
+			// 3. Construction finale de la config
+			JSONObject config = new JSONObject();
+			config.put("document", document);
+			config.put("editorConfig", editorConfig);
+                        
+                        String secret = settingsManager.getSetting(SettingsConstants.SECURITY_KEY);
+                        if (secret == null || secret.isEmpty()) {
+                            secret = Framework.getProperty("onlyoffice.jwt.secret");
+                        }
+                        if (secret == null || secret.isEmpty()) {
+                            logger.error("ONLYOFFICE secret key is missing in Nuxeo settings!");
+                            return Response.status(Status.INTERNAL_SERVER_ERROR)
+                                    .entity("{\"error\": \"Missing ONLYOFFICE secret key\"}")
+                                    .build();
+                        }
+
+			// 4. Génération du JWT (JwtManager connaît déjà le secret)
+			String jwt = jwtManager.createToken(config/*.toString()*/, secret);
+
+			// 5. Ajout du token
+			config.put("token", jwt);
+
+			// 6. Logs pour debug
+			logger.info("Generated ONLYOFFICE config for doc {}: {}", id, config.toString());
+			logger.info("Generated JWT token: {}", jwt);
+
+			// 7. Réponse HTTP
+			return Response.status(Status.OK)
+					.entity(config.toString())
+					.type("application/json")
+					.build();
+
+		} catch (Exception e) {
+			logger.error("Error generating config for document " + id, e);
+			return Response.status(Status.INTERNAL_SERVER_ERROR)
+					.entity("{\"error\": \"" + e.getMessage() + "\"}")
+					.build();
+		}
+	}
+    
+    
 }
